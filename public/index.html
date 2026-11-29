@@ -247,6 +247,7 @@ socket.on("asset",a=>{A[a.key]=a.data;if(me&&st)render()});
 socket.on("assets",a=>{Object.assign(A,a)});
 socket.on("cfg",c=>{if(me&&me.role==="host"&&!cfg){cfg=c;cfg.hostImg=null;cfg.rounds.forEach(r=>r.items.forEach(o=>{o.img=null;o.img2=null}));saveCfg()}});
 socket.on("toast",toast);
+let bhist=[];socket.on("bhist",l=>{bhist=l||[];if(st&&st.phase==="intro"&&me&&me.role==="host")render()});
 let xlog=[],xd={from:"",to:"",amt:"",gto:"",gamt:""};
 socket.on("xlog",l=>{xlog=l||[];if(st&&st.phase==="intro"&&me&&me.role==="host")render()});
 socket.on("emo",d=>floatEmo(d));
@@ -386,9 +387,18 @@ function introV(){
  <h1 style="font-size:clamp(56px,14vw,120px);margin:0">${st.R+1} <span style="color:var(--mut);font-size:.35em">/ ${st.nR}</span></h1>
  ${st.theme?`<div class="title" style="display:inline-block;margin:28px 0;font-size:clamp(22px,5vw,40px);padding:16px 28px">🎯 ${esc(st.theme)}</div>`:`<div style="height:28px"></div>`}
  <div>${host?`<button class="btn pri big" id="act" style="max-width:360px">라운드 시작!</button>`:`<p class="hint">진행자가 시작하길 기다리는 중...</p>`}</div>
- ${host&&st.R>=1?xferHtml():""}
+ ${host&&st.R>=1?bhistHtml()+xferHtml():""}
  <p style="margin-top:24px">${leaveBtn()}</p></div>`;
  bindAct();bindLeave();if(host&&st.R>=1){bindXfer();if(fid==="xa"||fid==="ga"){const e=$("#"+fid);e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+}
+function bhistHtml(){
+ const L=bhist.filter(x=>x.R===st.R-1);
+ if(!L.length)return "";
+ return `<div class="card" style="max-width:520px;margin:30px auto 0;text-align:left;padding:16px">
+ <b>📋 직전 라운드 입찰 현황 <span class="hint" style="font-weight:400">(진행자만 보여요)</span></b>
+ ${L.map(x=>`<div style="margin-top:10px"><div><b>${esc(x.emoji||"")} ${esc(x.name)}</b> ${x.sold?"":`<span class="hint">· 유찰</span>`}</div>
+ ${x.bids.length?x.bids.map((b,i)=>`<div style="font-size:14px;padding-left:8px">${i+1}위 · ${esc(b.name)} <b>${fmt(b.amt)}</b>${i===0&&x.sold?" 🏆":""}</div>`).join(""):`<div class="hint" style="padding-left:8px">입찰 없음</div>`}</div>`).join("")}
+ </div>`;
 }
 function xferHtml(){
  const ps=st.players||[];
