@@ -247,6 +247,8 @@ socket.on("asset",a=>{A[a.key]=a.data;if(me&&st)render()});
 socket.on("assets",a=>{Object.assign(A,a)});
 socket.on("cfg",c=>{if(me&&me.role==="host"&&!cfg){cfg=c;cfg.hostImg=null;cfg.rounds.forEach(r=>r.items.forEach(o=>{o.img=null;o.img2=null}));saveCfg()}});
 socket.on("toast",toast);
+let xlog=[],xd={from:"",to:"",amt:"",gto:"",gamt:""};
+socket.on("xlog",l=>{xlog=l||[];if(st&&st.phase==="intro"&&me&&me.role==="host")render()});
 socket.on("emo",d=>floatEmo(d));
 
 function doJoin(code,silent){
@@ -378,13 +380,55 @@ function rounds(){
 /* ===== 라운드 준비 ===== */
 function introV(){
  const host=me.role==="host";
+ const fid=document.activeElement&&document.activeElement.id;
  $("#app").innerHTML=`<div style="text-align:center;padding:50px 10px">
  <p class="sub" style="font-size:20px;letter-spacing:6px">ROUND</p>
  <h1 style="font-size:clamp(56px,14vw,120px);margin:0">${st.R+1} <span style="color:var(--mut);font-size:.35em">/ ${st.nR}</span></h1>
  ${st.theme?`<div class="title" style="display:inline-block;margin:28px 0;font-size:clamp(22px,5vw,40px);padding:16px 28px">🎯 ${esc(st.theme)}</div>`:`<div style="height:28px"></div>`}
  <div>${host?`<button class="btn pri big" id="act" style="max-width:360px">라운드 시작!</button>`:`<p class="hint">진행자가 시작하길 기다리는 중...</p>`}</div>
+ ${host&&st.R>=1?xferHtml():""}
  <p style="margin-top:24px">${leaveBtn()}</p></div>`;
- bindAct();bindLeave();
+ bindAct();bindLeave();if(host&&st.R>=1){bindXfer();if(fid==="xa"||fid==="ga"){const e=$("#"+fid);e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+}
+function xferHtml(){
+ const ps=st.players||[];
+ const opt=(sel)=>`<option value="">선택</option>`+ps.map(p=>`<option value="${p.id}"${p.id===sel?" selected":""}>${esc(p.name)} (${fmt(p.money)})</option>`).join("");
+ const n=Number(String(xd.amt).replace(/[^\d]/g,""))||0;
+ return `<div class="card" style="max-width:520px;margin:30px auto 0;text-align:left;padding:16px">
+ <b>💱 잔액 이체 <span class="hint" style="font-weight:400">(진행자만 보여요)</span></b>
+ <p class="hint" style="margin:6px 0 10px">디스코드에서 거래한 금액을 옮겨주세요.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+  <select id="xf" style="flex:1;min-width:140px">${opt(xd.from)}</select><span style="align-self:center">→</span>
+  <select id="xt" style="flex:1;min-width:140px">${opt(xd.to)}</select></div>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <input id="xa" inputmode="numeric" placeholder="금액 (만원 단위)" value="${xd.amt}" style="flex:1;min-width:120px"><span>만원</span>
+  <button class="btn pri" id="xgo">이체</button></div>
+ <div id="xpv" class="hint" style="margin-top:6px;min-height:18px">${n?"= "+fmt(n*10000):""}</div>
+ <div style="margin-top:12px;border-top:1px solid var(--line,#444);padding-top:10px"><b>🎁 진행자 지원금</b>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+  <select id="gt" style="flex:1;min-width:120px"><option value="">받는 사람</option><option value="all"${xd.gto==="all"?" selected":""}>전원</option>${ps.map(p=>`<option value="${p.id}"${p.id===xd.gto?" selected":""}>${esc(p.name)} (${fmt(p.money)})</option>`).join("")}</select>
+  <input id="ga" inputmode="numeric" placeholder="금액" value="${xd.gamt}" style="flex:1;min-width:90px"><span>만원</span>
+  <button class="btn pri" id="ggo">지원</button></div>
+  <div id="gpv" class="hint" style="margin-top:6px;min-height:18px">${Number(xd.gamt)?"= "+fmt(Number(xd.gamt)*10000)+(xd.gto==="all"?" (1인당)":""):""}</div></div>
+ ${xlog.length?`<div style="margin-top:10px;border-top:1px solid var(--line,#444);padding-top:8px;max-height:150px;overflow:auto;font-size:13px">${xlog.slice().reverse().map(x=>`<div>R${x.R} · ${x.grant?"🎁 ":""}${esc(x.from)} → ${esc(x.to)} <b>${fmt(x.amt)}</b></div>`).join("")}</div>`:""}
+ </div>`;
+}
+function bindXfer(){
+ const f=$("#xf"),t=$("#xt"),a=$("#xa");
+ f.onchange=()=>{xd.from=f.value};t.onchange=()=>{xd.to=t.value};
+ a.oninput=()=>{xd.amt=String(fm(a)||"");if(xd.amt)a.value=Number(xd.amt).toLocaleString("ko-KR");$("#xpv").textContent=xd.amt?"= "+fmt(Number(xd.amt)*10000):""};
+ const g=$("#ga"),gt=$("#gt");
+ gt.onchange=()=>{xd.gto=gt.value};
+ g.oninput=()=>{xd.gamt=String(fm(g)||"");$("#gpv").textContent=xd.gamt?"= "+fmt(Number(xd.gamt)*10000)+(xd.gto==="all"?" (1인당)":""):""};
+ $("#ggo").onclick=()=>{
+  if(!xd.gto)return toast("받는 사람을 골라주세요");
+  const v=Number(xd.gamt)||0;if(v<=0)return toast("금액을 입력해주세요");
+  socket.emit("grant",{to:xd.gto,amt:v*10000});xd.gamt="";toast("지원 완료")};
+ $("#xgo").onclick=()=>{
+  if(!xd.from||!xd.to)return toast("보내는 사람과 받는 사람을 골라주세요");
+  const v=Number(xd.amt)||0;if(v<=0)return toast("금액을 입력해주세요");
+  socket.emit("xfer",{from:xd.from,to:xd.to,amt:v*10000});
+  xd.amt="";toast("이체 요청 완료")};
 }
 
 /* ===== 대출 ===== */
