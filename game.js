@@ -26,7 +26,7 @@ function createRoom(code, hostToken) {
     code, hostToken, hostOn: false, phase: "lobby", budget: 50000000, rate: 30, inc: 10000,
     rounds: defaultRounds(), players: [], imgs: {}, released: {}, newAssets: [],
     games: [], flat: [], rg: [], R: 0, i: 0, cur: 0, leader: null, bids: {}, last: null, limit: 0,
-    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], touched: Date.now(),
+    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], bhist: [], touched: Date.now(),
   };
 }
 function release(r, key) {
@@ -81,7 +81,7 @@ function start(r) {
   r.games = gs; r.flat = []; r.rg = [];
   gs.forEach((g) => { const a = r.flat.length; r.flat.push(...g.items); r.rg.push([a, r.flat.length]); });
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
-  r.xlog = [];
+  r.xlog = []; r.bhist = [];
   r.R = 0; r.inc = INCS.includes(r.inc) ? r.inc : 10000;
   intro(r);
   return null;
@@ -100,6 +100,10 @@ function sell(r) {
     p.money -= r.cur; p.won.push({ idx: r.i, price: r.cur });
     r.last = { sold: true, pid: p.id, price: r.cur };
   } else r.last = { sold: false };
+  // 진행자 전용 입찰 기록: 이 물건에 누가 얼마까지 불렀는지
+  const bl = Object.keys(r.bids).map((id) => { const p = r.players.find((x) => x.id === id); return p ? { name: p.name, amt: r.bids[id] } : null; })
+    .filter(Boolean).sort((a, b) => b.amt - a.amt);
+  r.bhist.push({ R: r.R, name: it.name, emoji: it.emoji, sold: r.leader != null, bids: bl });
   r.phase = "sold";
 }
 function startReveal(r) {
@@ -195,7 +199,7 @@ function grant(r, toId, amt) {
 function setInc(r, v) { if (INCS.includes(v)) r.inc = v; }
 function restart(r) {
   if (r.phase !== "end") return;
-  r.xlog = [];
+  r.xlog = []; r.bhist = [];
   r.phase = "lobby"; r.leader = null; r.bids = {}; r.last = null;
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
 }

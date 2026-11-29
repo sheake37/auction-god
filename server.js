@@ -48,7 +48,7 @@ io.on("connection", (s) => {
     s.join(r.code);
     ack({ ok: true, role: j.role, pid: j.pid, code: r.code });
     s.emit("assets", r.released);
-    if (j.role === "host") { s.emit("cfg", G.cfgOf(r)); s.emit("xlog", r.xlog); }
+    if (j.role === "host") { s.emit("cfg", G.cfgOf(r)); s.emit("xlog", r.xlog); s.emit("bhist", r.bhist); }
     s.broadcast.to(r.code).emit("state", G.pub(r));
     flush(r);
   });
@@ -56,7 +56,7 @@ io.on("connection", (s) => {
   s.on("cfg", (d) => { const r = host(); if (!r) return; G.setConfig(r, d); flush(r); });
   s.on("img", (d) => { const r = host(); if (!r) return; G.setImg(r, d); flush(r); });
   s.on("start", () => { const r = host(); if (!r) return; const e = G.start(r); if (e) s.emit("toast", e); flush(r); });
-  s.on("adv", () => { const r = host(); if (!r) return; G.adv(r); flush(r); });
+  s.on("adv", () => { const r = host(); if (!r) return; G.adv(r); s.emit("bhist", r.bhist); flush(r); });
   s.on("inc", (v) => { const r = host(); if (!r) return; G.setInc(r, v); flush(r); });
   s.on("restart", () => { const r = host(); if (!r) return; G.restart(r); flush(r); });
   s.on("grant", (d) => {
