@@ -26,7 +26,7 @@ function createRoom(code, hostToken) {
     code, hostToken, hostOn: false, phase: "lobby", budget: 50000000, rate: 30, inc: 10000,
     rounds: defaultRounds(), players: [], imgs: {}, released: {}, newAssets: [],
     games: [], flat: [], rg: [], R: 0, i: 0, cur: 0, leader: null, bids: {}, last: null, limit: 0,
-    rl: [], rev: 0, shown: false, settleRows: [], touched: Date.now(),
+    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], touched: Date.now(),
   };
 }
 function release(r, key) {
@@ -81,6 +81,7 @@ function start(r) {
   r.games = gs; r.flat = []; r.rg = [];
   gs.forEach((g) => { const a = r.flat.length; r.flat.push(...g.items); r.rg.push([a, r.flat.length]); });
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
+  r.xlog = [];
   r.R = 0; r.inc = INCS.includes(r.inc) ? r.inc : 10000;
   intro(r);
   return null;
@@ -165,9 +166,36 @@ function loan(r, pid, amt) {
   p.money += a - p.loan; p.loan = a;
   return null;
 }
+// 진행자가 참가자 사이에 잔액을 옮김 (2라운드 시작 전부터, 라운드 준비 화면에서만)
+function transfer(r, fromId, toId, amt) {
+  if (r.phase !== "intro" || r.R < 1) return "이체는 2라운드부터, 라운드 시작 전에만 할 수 있어요";
+  const a = r.players.find((x) => x.id === fromId), b = r.players.find((x) => x.id === toId);
+  if (!a || !b) return "참가자를 골라주세요";
+  if (a === b) return "보내는 사람과 받는 사람이 같아요";
+  const n = Math.round(Number(amt));
+  if (!Number.isFinite(n) || n <= 0) return "금액을 입력해주세요";
+  if (n > a.money) return a.name + " 님의 잔액이 부족해요 (잔액 " + nf(a.money) + ")";
+  a.money -= n; b.money += n;
+  r.xlog.push({ R: r.R + 1, from: a.name, to: b.name, amt: n });
+  if (r.xlog.length > 200) r.xlog.shift();
+  return null;
+}
+// 진행자가 참가자(또는 전원)에게 금액을 지원 (2라운드 시작 전부터, 라운드 준비 화면에서만)
+function grant(r, toId, amt) {
+  if (r.phase !== "intro" || r.R < 1) return "지원은 2라운드부터, 라운드 시작 전에만 할 수 있어요";
+  const n = Math.round(Number(amt));
+  if (!Number.isFinite(n) || n <= 0) return "금액을 입력해주세요";
+  const to = toId === "all" ? r.players.slice() : r.players.filter((x) => x.id === toId);
+  if (!to.length) return "받을 참가자를 골라주세요";
+  to.forEach((x) => (x.money += n));
+  r.xlog.push({ R: r.R + 1, from: "진행자", to: toId === "all" ? "전원" : to[0].name, amt: n, grant: true });
+  if (r.xlog.length > 200) r.xlog.shift();
+  return null;
+}
 function setInc(r, v) { if (INCS.includes(v)) r.inc = v; }
 function restart(r) {
   if (r.phase !== "end") return;
+  r.xlog = [];
   r.phase = "lobby"; r.leader = null; r.bids = {}; r.last = null;
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
 }
@@ -201,4 +229,4 @@ function pub(r) {
   if (r.phase === "end") o.result = buildResult(r);
   return o;
 }
-module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, setInc, restart, pub, release };
+module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, transfer, grant, setInc, restart, pub, release };

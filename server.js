@@ -48,7 +48,7 @@ io.on("connection", (s) => {
     s.join(r.code);
     ack({ ok: true, role: j.role, pid: j.pid, code: r.code });
     s.emit("assets", r.released);
-    if (j.role === "host") s.emit("cfg", G.cfgOf(r));
+    if (j.role === "host") { s.emit("cfg", G.cfgOf(r)); s.emit("xlog", r.xlog); }
     s.broadcast.to(r.code).emit("state", G.pub(r));
     flush(r);
   });
@@ -59,6 +59,20 @@ io.on("connection", (s) => {
   s.on("adv", () => { const r = host(); if (!r) return; G.adv(r); flush(r); });
   s.on("inc", (v) => { const r = host(); if (!r) return; G.setInc(r, v); flush(r); });
   s.on("restart", () => { const r = host(); if (!r) return; G.restart(r); flush(r); });
+  s.on("grant", (d) => {
+    const r = host(); if (!r || !d) return;
+    const e = G.grant(r, String(d.to || ""), d.amt);
+    if (e) return s.emit("toast", e);
+    s.emit("xlog", r.xlog);
+    flush(r);
+  });
+  s.on("xfer", (d) => {
+    const r = host(); if (!r || !d) return;
+    const e = G.transfer(r, String(d.from || ""), String(d.to || ""), d.amt);
+    if (e) return s.emit("toast", e);
+    s.emit("xlog", r.xlog); // 이체 기록은 진행자에게만 보냄
+    flush(r);
+  });
 
   s.on("bid", (d) => {
     const r = room(); if (!r || s.data.role !== "player") return;
