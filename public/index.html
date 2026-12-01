@@ -112,6 +112,10 @@ td,th{padding:8px;border-bottom:1px solid var(--mut);text-align:left;font-size:1
 @keyframes pop2{0%{scale:.3;opacity:0}70%{scale:1.15}100%{scale:1;opacity:1}}
 
 </style>
+<style>
+.rkside{max-width:520px;margin:20px auto 0}.rkside .hint{text-align:left}
+@media(min-width:1100px){.rkside{position:fixed;left:20px;top:80px;width:290px;max-height:calc(100vh - 110px);overflow:auto;margin:0;z-index:5}}
+</style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
@@ -382,22 +386,25 @@ function rounds(){
 function introV(){
  const host=me.role==="host";
  const fid=document.activeElement&&document.activeElement.id;
- $("#app").innerHTML=`<div style="text-align:center;padding:50px 10px">
+ $("#app").innerHTML=`${host&&st.R>=1?bhistHtml():""}<div style="text-align:center;padding:50px 10px">
  <p class="sub" style="font-size:20px;letter-spacing:6px">ROUND</p>
  <h1 style="font-size:clamp(56px,14vw,120px);margin:0">${st.R+1} <span style="color:var(--mut);font-size:.35em">/ ${st.nR}</span></h1>
  ${st.theme?`<div class="title" style="display:inline-block;margin:28px 0;font-size:clamp(22px,5vw,40px);padding:16px 28px">🎯 ${esc(st.theme)}</div>`:`<div style="height:28px"></div>`}
  <div>${host?`<button class="btn pri big" id="act" style="max-width:360px">라운드 시작!</button>`:`<p class="hint">진행자가 시작하길 기다리는 중...</p>`}</div>
- ${host&&st.R>=1?bhistHtml()+xferHtml():""}
+ ${host&&st.R>=1?xferHtml():""}
  <p style="margin-top:24px">${leaveBtn()}</p></div>`;
  bindAct();bindLeave();if(host&&st.R>=1){bindXfer();if(fid==="xa"||fid==="ga"){const e=$("#"+fid);e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
 }
 function bhistHtml(){
  const L=bhist.filter(x=>x.R===st.R-1);
- if(!L.length)return "";
- return `<div class="card" style="max-width:520px;margin:30px auto 0;text-align:left;padding:16px">
- <b>📋 직전 라운드 입찰 현황 <span class="hint" style="font-weight:400">(진행자만 보여요)</span></b>
- ${L.map(x=>`<div style="margin-top:10px"><div><b>${esc(x.emoji||"")} ${esc(x.name)}</b> ${x.sold?"":`<span class="hint">· 유찰</span>`}</div>
- ${x.bids.length?x.bids.map((b,i)=>`<div style="font-size:14px;padding-left:8px">${i+1}위 · ${esc(b.name)} <b>${fmt(b.amt)}</b>${i===0&&x.sold?" 🏆":""}</div>`).join(""):`<div class="hint" style="padding-left:8px">입찰 없음</div>`}</div>`).join("")}
+ const rk=(st.players||[]).slice().sort((a,b)=>b.money-a.money);
+ const medal=["🥇","🥈","🥉"];
+ return `<div class="card rkside" style="text-align:left;padding:14px">
+ <b>🏆 자산 순위 <span class="hint" style="font-weight:400">(진행자만 보여요)</span></b>
+ <div class="hint" style="margin:2px 0 6px">직전 라운드 입찰 내역 포함</div>
+ ${rk.map((p,i)=>{
+  const mine=[];L.forEach(x=>x.bids.forEach((bd,j)=>{if(bd.name===p.name)mine.push(`<div style="font-size:13px;padding-left:26px">${esc(x.emoji||"")} ${esc(x.name)} · ${fmt(bd.amt)}${j===0&&x.sold?" 🏆낙찰":""}</div>`)}));
+  return `<div style="margin-top:8px"><div><b>${medal[i]||(i+1)+"위"} ${esc(p.emoji||"")} ${esc(p.name)}</b> <span style="float:right"><b>${fmt(p.money)}</b></span></div>${mine.length?mine.join(""):`<div class="hint" style="padding-left:26px;font-size:12px">${L.length?"입찰 없음":""}</div>`}</div>`}).join("")}
  </div>`;
 }
 function xferHtml(){
