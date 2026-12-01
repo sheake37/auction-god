@@ -401,10 +401,10 @@ function bhistHtml(){
  const medal=["🥇","🥈","🥉"];
  return `<div class="card rkside" style="text-align:left;padding:14px">
  <b>🏆 자산 순위 <span class="hint" style="font-weight:400">(진행자만 보여요)</span></b>
- <div class="hint" style="margin:2px 0 6px">직전 라운드 입찰 내역 포함</div>
+ <div class="hint" style="margin:2px 0 6px">직전 라운드 낙찰 품목 포함</div>
  ${rk.map((p,i)=>{
-  const mine=[];L.forEach(x=>x.bids.forEach((bd,j)=>{if(bd.name===p.name)mine.push(`<div style="font-size:13px;padding-left:26px">${esc(x.emoji||"")} ${esc(x.name)} · ${fmt(bd.amt)}${j===0&&x.sold?" 🏆낙찰":""}</div>`)}));
-  return `<div style="margin-top:8px"><div><b>${medal[i]||(i+1)+"위"} ${esc(p.emoji||"")} ${esc(p.name)}</b> <span style="float:right"><b>${fmt(p.money)}</b></span></div>${mine.length?mine.join(""):`<div class="hint" style="padding-left:26px;font-size:12px">${L.length?"입찰 없음":""}</div>`}</div>`}).join("")}
+  const mine=[];L.forEach(x=>x.bids.forEach((bd,j)=>{if(bd.name===p.name&&j===0&&x.sold)mine.push(`<div style="font-size:13px;padding-left:26px">🏆 ${esc(x.emoji||"")} ${esc(x.name)} · ${fmt(bd.amt)}</div>`)}));
+  return `<div style="margin-top:8px"><div><b>${medal[i]||(i+1)+"위"} ${esc(p.emoji||"")} ${esc(p.name)}</b> <span style="float:right"><b>${fmt(p.money)}</b></span></div>${mine.length?mine.join(""):`<div class="hint" style="padding-left:26px;font-size:12px">${L.length?"낙찰 없음":""}</div>`}</div>`}).join("")}
  </div>`;
 }
 function xferHtml(){
