@@ -213,6 +213,7 @@ addEventListener("pointerdown",()=>{if(bgmOn&&(!BGT||!AC||AC.state!=="running"))
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>Math.round(n).toLocaleString("ko-KR")+"원";
+const seeM=p=>me&&(me.role==="host"||p.id===me.pid);
 function fm(el){const d=el.value.replace(/[^\d]/g,"");el.value=d?Number(d).toLocaleString("ko-KR"):"";return Number(d)||0}
 const vis=(src,fb)=>src?`<img src="${src}" alt="">`:fb;
 const ak=(u,s)=>u+":"+(s||1);
@@ -391,9 +392,18 @@ function introV(){
  <h1 style="font-size:clamp(56px,14vw,120px);margin:0">${st.R+1} <span style="color:var(--mut);font-size:.35em">/ ${st.nR}</span></h1>
  ${st.theme?`<div class="title" style="display:inline-block;margin:28px 0;font-size:clamp(22px,5vw,40px);padding:16px 28px">🎯 ${esc(st.theme)}</div>`:`<div style="height:28px"></div>`}
  <div>${host?`<button class="btn pri big" id="act" style="max-width:360px">라운드 시작!</button>`:`<p class="hint">진행자가 시작하길 기다리는 중...</p>`}</div>
- ${host&&st.R>=1?xferHtml():""}
+ ${host&&st.R>=1?xferHtml():""}${!host?repayHtml():""}
  <p style="margin-top:24px">${leaveBtn()}</p></div>`;
- bindAct();bindLeave();if(host&&st.R>=1){bindXfer();if(fid==="xa"||fid==="ga"){const e=$("#"+fid);e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+ bindAct();bindLeave();{const rb=$("#rpb");if(rb)rb.onclick=()=>arm(rb,"정말 상환할까요?",()=>socket.emit("repay"))}if(host&&st.R>=1){bindXfer();if(fid==="xa"||fid==="ga"){const e=$("#"+fid);e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+}
+function repayHtml(){
+ const p=(st.players||[]).find(x=>x.id===me.pid);
+ if(!p||!(p.loan>0))return "";
+ const pay=p.loan+Math.round(p.loan*st.rate/100);
+ return `<div class="card" style="max-width:420px;margin:26px auto 0;padding:14px"><b>🏦 내 대출</b>
+ <div style="margin:6px 0">대출 ${fmt(p.loan)} → 상환액 <b>${fmt(pay)}</b> <span class="hint">(이자 ${st.rate}%)</span></div>
+ <button class="btn pri" id="rpb">대출 상환</button>
+ <div class="hint" style="margin-top:6px">안 갚아도 돼요. 마지막 라운드가 끝나면 남은 대출은 자동으로 상환돼요.</div></div>`;
 }
 function bhistHtml(){
  const L=bhist.filter(x=>x.R===st.R-1);
@@ -452,10 +462,10 @@ function bindXfer(){
 function loanV(){
  const host=me.role==="host";
  const card=p=>{
-  const mine=p.id===me.pid,v=ldraft!==null?ldraft:(p.loan?p.loan/10000:0);
-  return `<div class="pl ${mine?"mine":""}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}</div><div class="amt">잔액 ${fmt(p.money)}</div><div class="bal">${p.loan?"대출 "+fmt(p.loan)+" → 상환 "+fmt(Math.round(p.loan*(1+st.rate/100))):"대출 없음"}</div>${mine?`<input class="bidin" id="lin" type="text" inputmode="numeric" placeholder="0 ~ ${(st.limit/10000).toLocaleString("ko-KR")}만원" value="${v?Number(v).toLocaleString("ko-KR"):""}"><button class="btn pri bidbtn" id="lbtn">대출받기</button><div class="hint" style="font-size:11px;margin-top:4px">만원 단위로 적어요</div>`:""}</div>`};
+  const mine=p.id===me.pid,v=ldraft!==null?ldraft:(p.lr?p.lr/10000:0);
+  return `<div class="pl ${mine?"mine":""}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}</div><div class="amt">${seeM(p)?"잔액 "+fmt(p.money):"잔액 비공개"}</div><div class="bal">${!seeM(p)?"&nbsp;":p.loan?"대출 "+fmt(p.loan)+" → 상환 "+fmt(Math.round(p.loan*(1+st.rate/100))):"대출 없음"}</div>${mine?`<input class="bidin" id="lin" type="text" inputmode="numeric" placeholder="0 ~ ${(st.limit/10000).toLocaleString("ko-KR")}만원" value="${v?Number(v).toLocaleString("ko-KR"):""}"><button class="btn pri bidbtn" id="lbtn">대출받기</button><div class="hint" style="font-size:11px;margin-top:4px">만원 단위로 적어요</div>`:""}</div>`};
  const had=document.activeElement&&document.activeElement.id==="lin";
- $("#app").innerHTML=`<h1>🏦 대출 시간</h1><p class="sub">1인당 한도 ${fmt(st.limit)} · 이자 ${st.rate}% — 이번 라운드가 끝나면 원금과 이자를 갚아야 해요. 필요한 만큼만 빌리세요! (금액은 만원 단위로 적어요)</p>
+ $("#app").innerHTML=`<h1>🏦 대출 시간</h1><p class="sub">1인당 한도 ${fmt(st.limit)} · 이자 ${st.rate}% — 이번 라운드에 빌릴 금액을 정해요. 상환은 라운드 준비 화면에서 "대출 상환" 버튼으로 직접 하고, 마지막 라운드가 끝나면 남은 대출은 자동 상환돼요. 필요한 만큼만 빌리세요! (금액은 만원 단위로 적어요)</p>
  <div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">${st.players.map(card).join("")}</div></div>
  ${host?`<button class="btn pri big" id="act">🔨 경매 시작</button>`:`<p class="hint">내 카드에 금액을 적고 "대출받기"를 눌러요. 진행자가 시작하면 경매가 열려요.</p>`}
  <p>${leaveBtn()}</p>`;
@@ -469,7 +479,7 @@ function loanV(){
 /* ===== 경매 ===== */
 function pcard(p){
  const lead=st.leader===p.id,mine=me.pid===p.id,b=st.bids[p.id],can=mine&&st.phase==="auction"&&!lead;
- return `<div class="pl ${lead?"lead":""} ${mine?"mine":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}</div><div class="amt">${b?fmt(b):"-"}</div><div class="bal">잔액 ${fmt(p.money)}</div>${mine?`<input class="bidin" id="myin" type="text" inputmode="numeric" placeholder="${Math.ceil(st.min/10000).toLocaleString("ko-KR")}만원 이상" value="${draft?Number(draft).toLocaleString("ko-KR"):""}" ${can?"":"disabled"}><button class="btn pri bidbtn" id="mybid" ${can?"":"disabled"}>${lead?"최고가!":"입찰"}</button><div class="hint" id="myfull" style="font-size:11px;margin-top:4px">${draft?"= "+fmt(Number(draft)*10000):"만원 단위로 적어요"}</div>`:""}</div>`;
+ return `<div class="pl ${lead?"lead":""} ${mine?"mine":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}</div><div class="amt">${b?fmt(b):"-"}</div><div class="bal">${seeM(p)?"잔액 "+fmt(p.money):"&nbsp;"}</div>${mine?`<input class="bidin" id="myin" type="text" inputmode="numeric" placeholder="${Math.ceil(st.min/10000).toLocaleString("ko-KR")}만원 이상" value="${draft?Number(draft).toLocaleString("ko-KR"):""}" ${can?"":"disabled"}><button class="btn pri bidbtn" id="mybid" ${can?"":"disabled"}>${lead?"최고가!":"입찰"}</button><div class="hint" id="myfull" style="font-size:11px;margin-top:4px">${draft?"= "+fmt(Number(draft)*10000):"만원 단위로 적어요"}</div>`:""}</div>`;
 }
 function stage(){
  const host=me.role==="host",it=st.item,n=st.players.length,h=Math.ceil(n/2);
@@ -502,7 +512,7 @@ function stage(){
 function revV(){
  const host=me.role==="host",it=st.item,buy=st.buy,shown=st.shown;
  const bp=buy&&st.players.find(p=>p.id===buy.pid),d=buy&&shown?st.value-buy.price:0;
- const rc=p=>`<div class="pl ${buy&&buy.pid===p.id?"lead":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${p.id===me.pid?" (나)":""}</div><div class="amt">자산 ${fmt(p.money-Math.round(p.loan*(1+st.rate/100)))}</div><div class="bal">${p.loan?"상환 예정 "+fmt(Math.round(p.loan*(1+st.rate/100))):"&nbsp;"}</div></div>`;
+ const rc=p=>`<div class="pl ${buy&&buy.pid===p.id?"lead":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${p.id===me.pid?" (나)":""}</div><div class="amt">${seeM(p)?"자산 "+fmt(p.money-Math.round(p.loan*(1+st.rate/100))):"자산 비공개"}</div><div class="bal">${seeM(p)&&p.loan?"상환 예정 "+fmt(Math.round(p.loan*(1+st.rate/100))):"&nbsp;"}</div></div>`;
  const n=st.players.length,h=Math.ceil(n/2);
  const L=st.players.slice(0,h).map(rc).join(""),R=st.players.slice(h).map(rc).join("");
  const p2=shown?A[ak(it.uid,2)]:null;
@@ -520,8 +530,8 @@ function revV(){
 /* ===== 대출 상환 / 결과 ===== */
 function settleV(){
  const host=me.role==="host";
- const rows=st.settle.map(r=>`<tr><td>${esc(r.name)}</td><td>${fmt(r.loan)}</td><td>${fmt(r.interest)}</td><td>${fmt(r.pay)}</td><td style="font-weight:800;color:${r.money<0?"#e0552b":"inherit"}">${fmt(r.money)}</td></tr>`).join("");
- $("#app").innerHTML=`<h1>💸 대출 상환</h1><p class="sub">원금과 이자 ${st.rate}%를 갚았어요.</p>
+ const rows=st.settle.filter(r=>host||r.name===(st.players.find(q=>q.id===me.pid)||{}).name).map(r=>`<tr><td>${esc(r.name)}</td><td>${fmt(r.loan)}</td><td>${fmt(r.interest)}</td><td>${fmt(r.pay)}</td><td style="font-weight:800;color:${r.money<0?"#e0552b":"inherit"}">${fmt(r.money)}</td></tr>`).join("");
+ $("#app").innerHTML=`<h1>💸 대출 상환</h1><p class="sub">마지막 라운드가 끝나 남은 대출의 원금과 이자 ${st.rate}%를 갚았어요.</p>
  <div class="panel" style="overflow-x:auto"><table><tr><th>이름</th><th>원금</th><th>이자</th><th>상환액</th><th>상환 후 자산</th></tr>${rows}</table></div>
  ${host?`<button class="btn pri big" id="act">다음 →</button>`:`<p class="hint">진행자가 넘겨주길 기다리는 중...</p>`}<p>${leaveBtn()}</p>`;
  bindAct();bindLeave();
