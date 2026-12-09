@@ -252,6 +252,7 @@ socket.on("asset",a=>{A[a.key]=a.data;if(me&&st)render()});
 socket.on("assets",a=>{Object.assign(A,a)});
 socket.on("cfg",c=>{if(me&&me.role==="host"&&!cfg){cfg=c;cfg.hostImg=null;cfg.rounds.forEach(r=>r.items.forEach(o=>{o.img=null;o.img2=null}));saveCfg()}});
 socket.on("toast",toast);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ban]");if(b&&me&&me.role==="host")socket.emit("ban",{pid:b.dataset.ban})});
 let bhist=[];socket.on("bhist",l=>{bhist=l||[];if(st&&st.phase==="intro"&&me&&me.role==="host")render()});
 let xlog=[],xd={from:"",to:"",amt:"",gto:"",gamt:""};
 socket.on("xlog",l=>{xlog=l||[];if(st&&st.phase==="intro"&&me&&me.role==="host")render()});
@@ -414,7 +415,7 @@ function bhistHtml(){
  <div class="hint" style="margin:2px 0 6px">직전 라운드 낙찰 품목 포함</div>
  ${rk.map((p,i)=>{
   const mine=[];L.forEach(x=>x.bids.forEach((bd,j)=>{if(bd.name===p.name&&j===0&&x.sold)mine.push(`<div style="font-size:13px;padding-left:26px">🏆 ${esc(x.emoji||"")} ${esc(x.name)} · ${fmt(bd.amt)}</div>`)}));
-  return `<div style="margin-top:8px"><div><b>${medal[i]||(i+1)+"위"} ${esc(p.emoji||"")} ${esc(p.name)}</b> <span style="float:right"><b>${fmt(p.money)}</b></span></div>${mine.length?mine.join(""):`<div class="hint" style="padding-left:26px;font-size:12px">${L.length?"낙찰 없음":""}</div>`}</div>`}).join("")}
+  return `<div style="margin-top:8px"><div><b>${medal[i]||(i+1)+"위"} ${esc(p.emoji||"")} ${esc(p.name)}</b> <span style="float:right"><b>${fmt(p.money)}</b></span></div><button class="btn sm" data-ban="${p.id}" style="margin:2px 0 0 26px;font-size:11px">${p.ban?"🔓 입찰 풀기":"🚫 입찰 막기"}</button>${mine.length?mine.join(""):`<div class="hint" style="padding-left:26px;font-size:12px">${L.length?"낙찰 없음":""}</div>`}</div>`}).join("")}
  </div>`;
 }
 function xferHtml(){
@@ -478,8 +479,8 @@ function loanV(){
 
 /* ===== 경매 ===== */
 function pcard(p){
- const lead=st.leader===p.id,mine=me.pid===p.id,b=st.bids[p.id],can=mine&&st.phase==="auction"&&!lead;
- return `<div class="pl ${lead?"lead":""} ${mine?"mine":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}</div><div class="amt">${b?fmt(b):"-"}</div><div class="bal">${seeM(p)?"잔액 "+fmt(p.money):"&nbsp;"}</div>${mine?`<input class="bidin" id="myin" type="text" inputmode="numeric" placeholder="${Math.ceil(st.min/10000).toLocaleString("ko-KR")}만원 이상" value="${draft?Number(draft).toLocaleString("ko-KR"):""}" ${can?"":"disabled"}><button class="btn pri bidbtn" id="mybid" ${can?"":"disabled"}>${lead?"최고가!":"입찰"}</button><div class="hint" id="myfull" style="font-size:11px;margin-top:4px">${draft?"= "+fmt(Number(draft)*10000):"만원 단위로 적어요"}</div>`:""}</div>`;
+ const lead=st.leader===p.id,mine=me.pid===p.id,b=st.bids[p.id],can=mine&&st.phase==="auction"&&!lead&&!p.ban;
+ return `<div class="pl ${lead?"lead":""} ${mine?"mine":""} ${p.on?"":"off"}" data-pid="${p.id}"><div class="pic">${vis(A[ak("p:"+p.id)],p.emoji)}</div><div class="nm">${esc(p.name)}${mine?" (나)":""}${p.ban?" 🚫":""}</div><div class="amt">${b?fmt(b):"-"}</div><div class="bal">${seeM(p)?"잔액 "+fmt(p.money):"&nbsp;"}</div>${mine?`<input class="bidin" id="myin" type="text" inputmode="numeric" placeholder="${Math.ceil(st.min/10000).toLocaleString("ko-KR")}만원 이상" value="${draft?Number(draft).toLocaleString("ko-KR"):""}" ${can?"":"disabled"}><button class="btn pri bidbtn" id="mybid" ${can?"":"disabled"}>${lead?"최고가!":p.ban?"입찰 막힘":"입찰"}</button><div class="hint" id="myfull" style="font-size:11px;margin-top:4px">${draft?"= "+fmt(Number(draft)*10000):"만원 단위로 적어요"}</div>`:""}${me.role==="host"?`<button class="btn sm" data-ban="${p.id}" style="margin-top:6px;font-size:12px">${p.ban?"🔓 입찰 풀기":"🚫 입찰 막기"}</button>`:""}</div>`;
 }
 function stage(){
  const host=me.role==="host",it=st.item,n=st.players.length,h=Math.ceil(n/2);
@@ -538,12 +539,15 @@ function settleV(){
 }
 function endV(){
  const host=me.role==="host",R=st.result;
+ const done=R.shown>=R.total;
  const irows=R.items.map(o=>{const d=o.who?o.value-o.price:0;return `<tr><td>${esc(o.emoji+" "+o.name)}</td><td>${o.who?esc(o.who):"유찰"}</td><td>${o.who?fmt(o.price):"-"}</td><td><b>${fmt(o.value)}</b></td><td style="color:${col(d)};font-weight:800">${o.who?sg(d):"-"}</td></tr>`}).join("");
- const rrows=R.rank.map((p,k)=>`<tr><td>${k===0?"🏆":k+1}</td><td>${esc(p.name)}</td><td>${fmt(p.cash)}</td><td>${fmt(p.worth)}</td><td><b>${fmt(p.total)}</b></td><td style="color:${col(p.diff)};font-weight:800">${sg(p.diff)}</td></tr>`).join("");
- $("#app").innerHTML=`<h1>🏁 최종 결과!</h1><p class="sub">${esc(R.rank[0].name)} 님 우승! 총 자산 ${fmt(R.rank[0].total)}</p>
+ const rrows=R.rank.map((p,k)=>`<tr><td>${p.pos===1?"🏆":p.pos}</td><td>${esc(p.name)}</td><td>${fmt(p.cash)}</td><td>${fmt(p.worth)}</td><td><b>${fmt(p.total)}</b></td><td style="color:${col(p.diff)};font-weight:800">${sg(p.diff)}</td></tr>`).join("");
+ $("#app").innerHTML=`<h1>🏁 최종 결과!</h1><p class="sub">${done?`${esc(R.rank[0].name)} 님 우승! 총 자산 ${fmt(R.rank[0].total)}`:"순위 발표 중... 꼴찌부터 공개돼요 🥁"}</p>
  <div class="panel"><h2>물품 가치</h2><div style="overflow-x:auto"><table><tr><th>물품</th><th>낙찰자</th><th>낙찰가</th><th>가치</th><th>손익</th></tr>${irows}</table></div></div>
- <div class="panel"><h2>최종 자산 순위</h2><div style="overflow-x:auto"><table><tr><th>순위</th><th>이름</th><th>잔액</th><th>물품 가치</th><th>총 자산</th><th>손익</th></tr>${rrows}</table></div></div>
- ${host?`<button class="btn pri big" id="again">다시 하기</button>`:`<p class="hint">진행자가 다시 시작하길 기다리는 중...</p>`}<p>${leaveBtn()}</p>`;
+ <div class="panel"><h2>최종 자산 순위</h2><div style="overflow-x:auto"><table><tr><th>순위</th><th>이름</th><th>잔액</th><th>물품 가치</th><th>총 자산</th><th>손익</th></tr>${rrows}</table></div>${done?"":`<p class="hint" style="margin-top:8px">${R.total-R.shown}명 남았어요 · 다음은 ${R.total-R.shown}위!</p>`}</div>
+ ${host&&!done?`<button class="btn pri big" id="rkn">${R.total-R.shown}위 공개!</button><button class="btn big" id="rka" style="margin-top:8px">한번에 모두 공개</button>`:""}
+ ${host&&done?`<button class="btn pri big" id="again">다시 하기</button>`:`<p class="hint">진행자가 다시 시작하길 기다리는 중...</p>`}<p>${leaveBtn()}</p>`;
+ const rn=$("#rkn");if(rn)rn.onclick=()=>socket.emit("rkreveal",{});const ra=$("#rka");if(ra)ra.onclick=()=>socket.emit("rkreveal",{all:true});
  const a=$("#again");if(a)a.onclick=()=>socket.emit("restart");
  bindLeave();
 }
