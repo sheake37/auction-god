@@ -80,6 +80,13 @@ io.on("connection", (s) => {
     if (e) return s.emit("toast", e);
     flush(r);
   });
+  s.on("repay", () => {
+    const r = room(); if (!r || s.data.role !== "player") return;
+    const e = G.repay(r, s.data.pid);
+    if (e) return s.emit("toast", e);
+    s.emit("toast", "대출을 상환했어요");
+    flush(r);
+  });
   s.on("loan", (d) => {
     const r = room(); if (!r || s.data.role !== "player" || !d) return;
     G.loan(r, s.data.pid, d.amt);

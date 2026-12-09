@@ -119,13 +119,15 @@ function doReveal(r) {
   release(r, it.uid + ":2");
 }
 function settle(r) {
+  // 대출은 라운드마다 자동 상환하지 않고, 마지막 라운드가 끝날 때만 남은 대출을 강제 상환
+  if (r.R + 1 < r.games.length) return endRound(r);
   const ds = r.players.filter((p) => p.loan > 0);
   if (!ds.length) return endRound(r);
   r.settleRows = ds.map((p) => {
     const interest = Math.round(p.loan * r.rate / 100), pay = p.loan + interest;
     p.money -= pay;
     const row = { name: p.name, loan: p.loan, interest, pay, money: p.money };
-    p.loan = 0; return row;
+    p.loan = 0; p.lr = 0; return row;
   });
   r.phase = "settle";
 }
@@ -136,7 +138,7 @@ function endRound(r) {
 function adv(r) {
   switch (r.phase) {
     case "intro": {
-      r.players.forEach((p) => (p.loan = 0));
+      r.players.forEach((p) => (p.lr = 0));
       const L = r.R >= 2 ? (r.games[r.R].loan || 0) : 0;
       if (L > 0) { r.phase = "loan"; r.limit = L; } else startAuction(r);
       break;
@@ -167,7 +169,17 @@ function loan(r, pid, amt) {
   const p = r.players.find((x) => x.id === pid);
   if (!p) return "x";
   const a = clamp(amt, 0, r.limit, 0);
-  p.money += a - p.loan; p.loan = a;
+  p.money += a - (p.lr || 0); p.loan += a - (p.lr || 0); p.lr = a; // 이번 라운드에 새로 빌린 금액만 조정 (이전 대출은 그대로)
+  return null;
+}
+// 참가자가 직접 대출 전액(원금+이자)을 상환 — 라운드 준비 화면에서
+function repay(r, pid) {
+  if (r.phase !== "intro") return "대출 상환은 라운드 시작 전에만 할 수 있어요";
+  const p = r.players.find((x) => x.id === pid);
+  if (!p || !(p.loan > 0)) return "상환할 대출이 없어요";
+  const pay = p.loan + Math.round(p.loan * r.rate / 100);
+  if (pay > p.money) return "잔액이 부족해요 (상환액 " + nf(pay) + ")";
+  p.money -= pay; p.loan = 0; p.lr = 0;
   return null;
 }
 // 진행자가 참가자 사이에 잔액을 옮김 (2라운드 시작 전부터, 라운드 준비 화면에서만)
@@ -212,7 +224,7 @@ function buildResult(r) {
 function pub(r) {
   const o = {
     code: r.code, phase: r.phase, budget: r.budget, rate: r.rate, inc: r.inc, hostOn: r.hostOn,
-    players: r.players.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, money: p.money, loan: p.loan || 0, on: p.on })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, money: p.money, loan: p.loan || 0, lr: p.lr || 0, on: p.on })),
   };
   if (r.phase === "lobby") return o;
   o.nR = r.games.length; o.R = r.R; o.theme = r.games[r.R].theme; o.limit = r.limit;
@@ -233,4 +245,4 @@ function pub(r) {
   if (r.phase === "end") o.result = buildResult(r);
   return o;
 }
-module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, transfer, grant, setInc, restart, pub, release };
+module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, repay, transfer, grant, setInc, restart, pub, release };
