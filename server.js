@@ -58,6 +58,7 @@ io.on("connection", (s) => {
   s.on("start", () => { const r = host(); if (!r) return; const e = G.start(r); if (e) s.emit("toast", e); flush(r); });
   s.on("adv", () => { const r = host(); if (!r) return; G.adv(r); s.emit("bhist", r.bhist); flush(r); });
   s.on("inc", (v) => { const r = host(); if (!r) return; G.setInc(r, v); flush(r); });
+  s.on("rkreveal", (d) => { const r = host(); if (!r) return; G.rkReveal(r, !!(d && d.all)); flush(r); });
   s.on("restart", () => { const r = host(); if (!r) return; G.restart(r); flush(r); });
   s.on("grant", (d) => {
     const r = host(); if (!r || !d) return;
@@ -77,6 +78,12 @@ io.on("connection", (s) => {
   s.on("bid", (d) => {
     const r = room(); if (!r || s.data.role !== "player") return;
     const e = G.bid(r, s.data.pid, d ? d.price : null);
+    if (e) return s.emit("toast", e);
+    flush(r);
+  });
+  s.on("ban", (d) => {
+    const r = host(); if (!r || !d) return;
+    const e = G.ban(r, String(d.pid || ""));
     if (e) return s.emit("toast", e);
     flush(r);
   });

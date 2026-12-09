@@ -26,7 +26,7 @@ function createRoom(code, hostToken) {
     code, hostToken, hostOn: false, phase: "lobby", budget: 50000000, rate: 30, inc: 10000,
     rounds: defaultRounds(), players: [], imgs: {}, released: {}, newAssets: [],
     games: [], flat: [], rg: [], R: 0, i: 0, cur: 0, leader: null, bids: {}, last: null, limit: 0,
-    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], bhist: [], touched: Date.now(),
+    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], bhist: [], rkShown: 0, touched: Date.now(),
   };
 }
 function release(r, key) {
@@ -81,7 +81,7 @@ function start(r) {
   r.games = gs; r.flat = []; r.rg = [];
   gs.forEach((g) => { const a = r.flat.length; r.flat.push(...g.items); r.rg.push([a, r.flat.length]); });
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
-  r.xlog = []; r.bhist = [];
+  r.xlog = []; r.bhist = []; r.rkShown = 0;
   r.R = 0; r.inc = INCS.includes(r.inc) ? r.inc : 10000;
   intro(r);
   return null;
@@ -132,7 +132,7 @@ function settle(r) {
   r.phase = "settle";
 }
 function endRound(r) {
-  if (r.R + 1 >= r.games.length) { r.phase = "end"; return; }
+  if (r.R + 1 >= r.games.length) { r.phase = "end"; r.rkShown = 0; return; }
   r.R++; intro(r);
 }
 function adv(r) {
@@ -157,6 +157,7 @@ function bid(r, pid, price) {
   if (r.phase !== "auction") return "지금은 입찰할 수 없어요";
   const p = r.players.find((x) => x.id === pid);
   if (!p) return "x";
+  if (p.ban) return "진행자가 입찰을 막아두었어요";
   if (r.leader === pid) return "이미 최고 입찰자예요!";
   const min = minBid(r), pr = price == null ? min : Math.round(Number(price));
   if (!Number.isFinite(pr) || pr < min) return "최소 " + nf(min) + " 이상 입찰해야 해요";
@@ -208,6 +209,19 @@ function grant(r, toId, amt) {
   if (r.xlog.length > 200) r.xlog.shift();
   return null;
 }
+// 진행자가 참가자의 입찰을 막거나 풀어줌 (언제든지)
+function ban(r, pid, on) {
+  const p = r.players.find((x) => x.id === pid);
+  if (!p) return "참가자를 찾을 수 없어요";
+  p.ban = on == null ? !p.ban : !!on;
+  return null;
+}
+// 진행자가 최종 순위를 꼴찌부터 한 명씩(또는 전부) 공개
+function rkReveal(r, all) {
+  if (r.phase !== "end") return;
+  const n = r.players.length;
+  r.rkShown = all ? n : Math.min(n, (r.rkShown || 0) + 1);
+}
 function setInc(r, v) { if (INCS.includes(v)) r.inc = v; }
 function restart(r) {
   if (r.phase !== "end") return;
@@ -224,7 +238,7 @@ function buildResult(r) {
 function pub(r) {
   const o = {
     code: r.code, phase: r.phase, budget: r.budget, rate: r.rate, inc: r.inc, hostOn: r.hostOn,
-    players: r.players.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, money: p.money, loan: p.loan || 0, lr: p.lr || 0, on: p.on })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, money: p.money, loan: p.loan || 0, lr: p.lr || 0, ban: !!p.ban, on: p.on })),
   };
   if (r.phase === "lobby") return o;
   o.nR = r.games.length; o.R = r.R; o.theme = r.games[r.R].theme; o.limit = r.limit;
@@ -242,7 +256,13 @@ function pub(r) {
     if (r.shown) o.value = it.value;
   }
   if (r.phase === "settle") o.settle = r.settleRows;
-  if (r.phase === "end") o.result = buildResult(r);
+  if (r.phase === "end") {
+    // 순위는 진행자가 공개한 만큼(꼴찌부터)만 내려보냄
+    const res = buildResult(r), n = res.rank.length, sh = Math.min(r.rkShown || 0, n);
+    res.rank = res.rank.map((x, k) => ({ ...x, pos: k + 1 })).slice(n - sh);
+    res.total = n; res.shown = sh;
+    o.result = res;
+  }
   return o;
 }
-module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, repay, transfer, grant, setInc, restart, pub, release };
+module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, repay, ban, rkReveal, transfer, grant, setInc, restart, pub, release };
