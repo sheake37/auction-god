@@ -26,7 +26,7 @@ function createRoom(code, hostToken) {
     code, hostToken, hostOn: false, phase: "lobby", budget: 50000000, rate: 30, inc: 10000,
     rounds: defaultRounds(), players: [], imgs: {}, released: {}, newAssets: [],
     games: [], flat: [], rg: [], R: 0, i: 0, cur: 0, leader: null, bids: {}, last: null, limit: 0,
-    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], bhist: [], rkShown: 0, touched: Date.now(),
+    rl: [], rev: 0, shown: false, settleRows: [], xlog: [], bhist: [], rkShown: 0, endPage: 1, touched: Date.now(),
   };
 }
 function release(r, key) {
@@ -81,7 +81,7 @@ function start(r) {
   r.games = gs; r.flat = []; r.rg = [];
   gs.forEach((g) => { const a = r.flat.length; r.flat.push(...g.items); r.rg.push([a, r.flat.length]); });
   r.players.forEach((p) => { p.money = r.budget; p.won = []; p.loan = 0; });
-  r.xlog = []; r.bhist = []; r.rkShown = 0;
+  r.xlog = []; r.bhist = []; r.rkShown = 0; r.endPage = 1;
   r.R = 0; r.inc = INCS.includes(r.inc) ? r.inc : 10000;
   intro(r);
   return null;
@@ -132,7 +132,7 @@ function settle(r) {
   r.phase = "settle";
 }
 function endRound(r) {
-  if (r.R + 1 >= r.games.length) { r.phase = "end"; r.rkShown = 0; return; }
+  if (r.R + 1 >= r.games.length) { r.phase = "end"; r.rkShown = 0; r.endPage = 1; return; }
   r.R++; intro(r);
 }
 function adv(r) {
@@ -222,6 +222,11 @@ function rkReveal(r, all) {
   const n = r.players.length;
   r.rkShown = all ? n : Math.min(n, (r.rkShown || 0) + 1);
 }
+// 최종 결과: 1페이지(순위) ↔ 2페이지(물품 가치표). 순위를 모두 공개한 뒤에만 2페이지로
+function endPage(r, pg) {
+  if (r.phase !== "end") return;
+  r.endPage = pg === 2 && (r.rkShown || 0) >= r.players.length ? 2 : 1;
+}
 function setInc(r, v) { if (INCS.includes(v)) r.inc = v; }
 function restart(r) {
   if (r.phase !== "end") return;
@@ -260,9 +265,10 @@ function pub(r) {
     // 순위는 진행자가 공개한 만큼(꼴찌부터)만 내려보냄
     const res = buildResult(r), n = res.rank.length, sh = Math.min(r.rkShown || 0, n);
     res.rank = res.rank.map((x, k) => ({ ...x, pos: k + 1 })).slice(n - sh);
-    res.total = n; res.shown = sh;
+    res.total = n; res.shown = sh; res.page = r.endPage || 1;
+    if (res.page === 1) res.items = []; // 물품 가치표는 2페이지에서만
     o.result = res;
   }
   return o;
 }
-module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, repay, ban, rkReveal, transfer, grant, setInc, restart, pub, release };
+module.exports = { createRoom, cfgOf, setConfig, setImg, join, start, adv, bid, loan, repay, ban, rkReveal, endPage, transfer, grant, setInc, restart, pub, release };

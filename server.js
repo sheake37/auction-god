@@ -59,6 +59,7 @@ io.on("connection", (s) => {
   s.on("adv", () => { const r = host(); if (!r) return; G.adv(r); s.emit("bhist", r.bhist); flush(r); });
   s.on("inc", (v) => { const r = host(); if (!r) return; G.setInc(r, v); flush(r); });
   s.on("rkreveal", (d) => { const r = host(); if (!r) return; G.rkReveal(r, !!(d && d.all)); flush(r); });
+  s.on("endpage", (d) => { const r = host(); if (!r || !d) return; G.endPage(r, Number(d.pg)); flush(r); });
   s.on("restart", () => { const r = host(); if (!r) return; G.restart(r); flush(r); });
   s.on("grant", (d) => {
     const r = host(); if (!r || !d) return;
