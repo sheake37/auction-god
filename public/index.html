@@ -539,15 +539,22 @@ function settleV(){
 }
 function endV(){
  const host=me.role==="host",R=st.result;
- const done=R.shown>=R.total;
+ const done=R.shown>=R.total,pg=R.page||1;
  const irows=R.items.map(o=>{const d=o.who?o.value-o.price:0;return `<tr><td>${esc(o.emoji+" "+o.name)}</td><td>${o.who?esc(o.who):"유찰"}</td><td>${o.who?fmt(o.price):"-"}</td><td><b>${fmt(o.value)}</b></td><td style="color:${col(d)};font-weight:800">${o.who?sg(d):"-"}</td></tr>`}).join("");
  const rrows=R.rank.map((p,k)=>`<tr><td>${p.pos===1?"🏆":p.pos}</td><td>${esc(p.name)}</td><td>${fmt(p.cash)}</td><td>${fmt(p.worth)}</td><td><b>${fmt(p.total)}</b></td><td style="color:${col(p.diff)};font-weight:800">${sg(p.diff)}</td></tr>`).join("");
- $("#app").innerHTML=`<h1>🏁 최종 결과!</h1><p class="sub">${done?`${esc(R.rank[0].name)} 님 우승! 총 자산 ${fmt(R.rank[0].total)}`:"순위 발표 중... 꼴찌부터 공개돼요 🥁"}</p>
- <div class="panel"><h2>물품 가치</h2><div style="overflow-x:auto"><table><tr><th>물품</th><th>낙찰자</th><th>낙찰가</th><th>가치</th><th>손익</th></tr>${irows}</table></div></div>
- <div class="panel"><h2>최종 자산 순위</h2><div style="overflow-x:auto"><table><tr><th>순위</th><th>이름</th><th>잔액</th><th>물품 가치</th><th>총 자산</th><th>손익</th></tr>${rrows}</table></div>${done?"":`<p class="hint" style="margin-top:8px">${R.total-R.shown}명 남았어요 · 다음은 ${R.total-R.shown}위!</p>`}</div>
- ${host&&!done?`<button class="btn pri big" id="rkn">${R.total-R.shown}위 공개!</button><button class="btn big" id="rka" style="margin-top:8px">한번에 모두 공개</button>`:""}
- ${host&&done?`<button class="btn pri big" id="again">다시 하기</button>`:`<p class="hint">진행자가 다시 시작하길 기다리는 중...</p>`}<p>${leaveBtn()}</p>`;
+ let body,btns;
+ if(pg===2){
+  body=`<h1>📦 물품 가치표</h1><p class="sub">모든 물품의 가치와 낙찰 결과예요.</p>
+ <div class="panel"><div style="overflow-x:auto"><table><tr><th>물품</th><th>낙찰자</th><th>낙찰가</th><th>가치</th><th>손익</th></tr>${irows}</table></div></div>`;
+  btns=host?`<button class="btn pri big" id="again">다시 하기</button><button class="btn big" id="bk" style="margin-top:8px">← 순위 보기</button>`:`<p class="hint">진행자가 다시 시작하길 기다리는 중...</p>`;
+ }else{
+  body=`<h1>🏁 최종 순위!</h1><p class="sub">${done?`${esc(R.rank[0].name)} 님 우승! 총 자산 ${fmt(R.rank[0].total)}`:"순위 발표 중... 꼴찌부터 공개돼요 🥁"}</p>
+ <div class="panel"><h2>최종 자산 순위</h2><div style="overflow-x:auto"><table><tr><th>순위</th><th>이름</th><th>잔액</th><th>물품 가치</th><th>총 자산</th><th>손익</th></tr>${rrows}</table></div>${done?"":`<p class="hint" style="margin-top:8px">${R.total-R.shown}명 남았어요 · 다음은 ${R.total-R.shown}위!</p>`}</div>`;
+  btns=host?(done?`<button class="btn pri big" id="nxt">물품 가치표 보기 →</button>`:`<button class="btn pri big" id="rkn">${R.total-R.shown}위 공개!</button><button class="btn big" id="rka" style="margin-top:8px">한번에 모두 공개</button>`):`<p class="hint">${done?"진행자가 물품 가치표를 열어주길 기다리는 중...":"진행자가 순위를 공개하는 중..."}</p>`;
+ }
+ $("#app").innerHTML=`${body}\n ${btns}<p>${leaveBtn()}</p>`;
  const rn=$("#rkn");if(rn)rn.onclick=()=>socket.emit("rkreveal",{});const ra=$("#rka");if(ra)ra.onclick=()=>socket.emit("rkreveal",{all:true});
+ const nx=$("#nxt");if(nx)nx.onclick=()=>socket.emit("endpage",{pg:2});const bk=$("#bk");if(bk)bk.onclick=()=>socket.emit("endpage",{pg:1});
  const a=$("#again");if(a)a.onclick=()=>socket.emit("restart");
  bindLeave();
 }
